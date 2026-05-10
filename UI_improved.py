@@ -902,58 +902,7 @@ class FEMApp:
         # =====================================================
         # ELEMENT DATA (STIFFNESS & STRESS/STRAIN)
         # =====================================================
-        self.output.insert(tk.END, "ELEMENT DATA: STIFFNESS & STRAIN/STRESS\n")
-        self.output.insert(tk.END, "-" * 50 + "\n\n")
-
-        # Dictionary để lưu trữ biến dạng cộng dồn tại nút để tính trung bình
-        node_strain_sum = {node_id: np.zeros(3) for node_id in self.model.nodes}
-        node_count = {node_id: 0 for node_id in self.model.nodes}
-
-        for elem_id, elem in self.model.elements.items():
-            Ke = elem.stiffness_matrix()
-            strain, stress = elem.stress(U)  # strain = [eps_x, eps_y, gamma_xy]
-            # Tính Strain Z (epsilon_z) cho Plane Stress
-            sz = -(nu / E) * (sx + sy)
-            # In Ma trận độ cứng phần tử
-            self.output.insert(tk.END, f"Element {elem_id} Stiffness Matrix [Ke]:\n")
-            self.output.insert(tk.END, f"{Ke}\n")
-
-            # In Biến dạng phần tử (Constant Strain)
-            self.output.insert(tk.END, f"Element {elem_id} Constant Strain:\n")
-            self.output.insert(
-                tk.END,
-                f"  εx = {strain[0,0]:.6e}, εy = {strain[1,0]:.6e}, γxy = {strain[2,0]:.6e}\n\n,εz = {sz:12.4e}\n",
-            )
-
-            # Lưu dữ liệu để tính biến dạng trung bình tại nút
-            for node in elem.nodes:
-                node_strain_sum[node.id] += strain.flatten()
-                node_count[node.id] += 1
-
-        # Tính và in biến dạng trung bình tại nút
-        # --- PHẦN VIẾT THÊM: TENSOR BIẾN DẠNG TẠI NÚT ---
-        node_strains = self.calculate_node_strains(U)
-
-        self.output.insert(tk.END, "\nNODAL STRAIN TENSORS (Averaged)\n")
-        self.output.insert(tk.END, "-" * 50 + "\n")
-        self.output.insert(
-            tk.END, f"{'Node':<8} {'eps_x':<15} {'eps_y':<15} {'gamma_xy':<15}\n"
-        )
-
-        for node_id, s in node_strains.items():
-            ex = float(s[0, 0])
-            ey = float(s[1, 0])
-            gxy = float(s[2, 0])
-            self.output.insert(
-                tk.END, f"{node_id:<8} {ex:12.6e}    {ey:12.6e}    {gxy:12.6e}\n"
-            )
-
-        # Nếu bạn muốn hiển thị thêm Strain Z tại nút (tương tự như phần trước)
-        nu = float(self.nu_entry.get())
-        # Lưu ý: eps_z tại nút cần dựa trên ứng suất trung bình tại nút đó
-        # hoặc tính trực tiếp từ eps_x, eps_y trung bình: eps_z = -nu/(1-nu) * (ex + ey)
-        # (Công thức này dành cho Plane Stress khi tính trực tiếp từ biến dạng phẳng)
-        # --------------------------------
+        
         self.output.insert(tk.END, "ELEMENT DATA & NODAL STRAIN TENSORS\n")
         self.output.insert(tk.END, "-" * 50 + "\n\n")
 
@@ -979,6 +928,8 @@ class FEMApp:
             ez = (-nu / (1 - nu)) * (ex + ey)
 
             # In thông tin phần tử
+            self.output.insert(tk.END, f"Element {elem_id} Stiffness Matrix [Ke]:\n")
+            self.output.insert(tk.END, f"{Ke}\n")
             self.output.insert(
                 tk.END, f"Element {elem_id} Stiffness Matrix [Ke] (excerpt):\n"
             )
@@ -1036,3 +987,5 @@ if __name__ == "__main__":
     root = tk.Tk()
     app = FEMApp(root)
     root.mainloop()
+
+
