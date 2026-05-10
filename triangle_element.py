@@ -1,4 +1,6 @@
+from Node import Node
 import numpy as np
+from Material import Material
 
 
 class TriangleElement:
@@ -7,14 +9,12 @@ class TriangleElement:
         self.nodes = nodes  # Thứ tự nút i, j, m
         self.material = material
 
-    # viet ham ma tran dien tich Ae
     def area(self):
         x1, y1 = self.nodes[0].x, self.nodes[0].y
         x2, y2 = self.nodes[1].x, self.nodes[1].y
         x3, y3 = self.nodes[2].x, self.nodes[2].y
         return 0.5 * abs(x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2))
 
-    # viet ham ma tran bien dang
     def B_matrix(self):
         x1, y1 = self.nodes[0].x, self.nodes[0].y
         x2, y2 = self.nodes[1].x, self.nodes[1].y
@@ -31,25 +31,15 @@ class TriangleElement:
         )
         return B
 
-    # giai ma tran K
     def stiffness_matrix(self):
         A = self.area()
         B = self.B_matrix()
         D = self.material.D_matrix()
         return self.material.t * A * (B.T @ D @ B)
 
-    # viet ma tran boolean dof_map de xac dinh dof cua phan tu
-    def dof_map(self):
-        dof = []
-        for node in self.nodes:
-            dof.extend([2 * node.id - 2, 2 * node.id - 1])
-        return dof
-
-    # Tính ứng suất từ chuyển vị nút tổng thể
     def stress(self, U_global):
-
+        # Tính ứng suất từ chuyển vị nút tổng thể
         dof = self.dof_map()
-        #Ue này có thể giải được    
         Ue = U_global[dof]
         B = self.B_matrix()
         D = self.material.D_matrix()
@@ -57,7 +47,12 @@ class TriangleElement:
         stress = D @ strain
         return strain, stress
 
-    # check xem diem (x,y) co nam trong phan tu hay khong, neu co tra ve true va tra ve ham so shape function tai diem do
+    def dof_map(self):
+        dof = []
+        for node in self.nodes:
+            dof.extend([2 * node.id - 2, 2 * node.id - 1])
+        return dof
+
     def is_inside(self, x, y):
         x1, y1 = self.nodes[0].x, self.nodes[0].y
         x2, y2 = self.nodes[1].x, self.nodes[1].y

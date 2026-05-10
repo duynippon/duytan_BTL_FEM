@@ -1,10 +1,36 @@
-import numpy as np
 from Material import Material
+from triangle_element import TriangleElement
 from Node import Node
-from Triangleelement import TriangleElement
+import numpy as np
 
 
 class FEMModel:
+    def get_displacement_at_point(self, x, y, U_global):
+        """
+        Nội suy chuyển vị tại một điểm (x, y) bất kỳ bên trong mô hình.
+        Dựa trên ma trận hàm dạng [N] và chuyển vị nút của phần tử chứa nó.
+        """
+        for elem_id, elem in self.elements.items():
+            # Hàm is_inside trả về boolean và tuple (N1, N2, N3)
+            inside, (N1, N2, N3) = elem.is_inside(x, y)
+
+            if inside:
+                # 1. Trích xuất vector chuyển vị của phần tử (6x1)
+                dof = elem.dof_map()
+                Ue = U_global[dof]
+
+                # 2. Lập ma trận hàm dạng [N] (Kích thước 2x6 - Giống hệt ảnh chụp của bro)
+                N_matrix = np.array([[N1, 0, N2, 0, N3, 0], [0, N1, 0, N2, 0, N3]])
+
+                # 3. Nhân ma trận: u_A = [N] * Ue
+                u_point = N_matrix @ Ue
+
+                # Trả về ID phần tử và chuyển vị ux, uy tại điểm đó
+                return elem_id, float(u_point[0][0]), float(u_point[1][0])
+
+        # Nếu điểm đó không nằm trong bất kỳ phần tử nào của mô hình
+        return None, 0.0, 0.0
+
     def __init__(self):
         self.nodes = {}
         self.elements = {}

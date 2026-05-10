@@ -3,7 +3,7 @@ from tkinter import ttk, messagebox, scrolledtext
 import numpy as np
 from FEMmodel import FEMModel
 from Material import Material
-from Triangleelement import TriangleElement
+from triangle_element import TriangleElement
 from Node import Node
 
 # =========================================================
@@ -189,6 +189,20 @@ class FEMApp:
             pady=10
         )
 
+        # === BẮT ĐẦU CHÈN THÊM KHUNG NHẬP ĐIỂM A ===
+        self.point_frame = ttk.LabelFrame(
+            self.solve_tab, text="Nội suy chuyển vị tại điểm (Interpolation)"
+        )
+        self.point_frame.pack(pady=5, fill="x", padx=20)
+
+        ttk.Label(self.point_frame, text="x:").grid(row=0, column=0, padx=5, pady=5)
+        self.xA_entry = ttk.Entry(self.point_frame, width=15)
+        self.xA_entry.grid(row=0, column=1, padx=5, pady=5)
+
+        ttk.Label(self.point_frame, text="y:").grid(row=0, column=2, padx=5, pady=5)
+        self.yA_entry = ttk.Entry(self.point_frame, width=15)
+        self.yA_entry.grid(row=0, column=3, padx=5, pady=5)
+
         self.output = scrolledtext.ScrolledText(self.solve_tab, width=140, height=40)
 
         self.output.pack(fill="both", expand=True)
@@ -214,6 +228,14 @@ class FEMApp:
 
         self.t_entry.delete(0, tk.END)
         self.t_entry.insert(0, "0.015")
+
+        # Tự động điền điểm A(3.5, 3) theo bài tập lớn
+        self.xA_entry.delete(0, tk.END)
+        self.xA_entry.insert(0, "3.5")
+        self.yA_entry.delete(0, tk.END)
+        self.yA_entry.insert(0, "3")
+
+        messagebox.showinfo("DONE", "Test Case Loaded Successfully")
 
         self.set_material()
 
@@ -825,6 +847,7 @@ class FEMApp:
                 if node_count[n_id] == 0:
                     continue
 
+                # 1. Tính ứng suất trung bình tại nút (Stress Smoothing)
                 avg_s = node_stress_sum[n_id] / node_count[n_id]
 
                 sx = avg_s[0]
@@ -833,15 +856,61 @@ class FEMApp:
 
                 von = np.sqrt(sx**2 - sx * sy + sy**2 + 3 * txy**2)
 
+                # 2. Lấy thông số vật liệu để dùng định luật Hooke
+                E = self.model.material.E
+                nu = self.model.material.nu
+
+                # 3. Tính tensor biến dạng (Strain) từ ứng suất
+                eps_x = (1 / E) * (sx - nu * sy)
+                eps_y = (1 / E) * (-nu * sx + sy)
+                eps_xy = (1 / E) * (1 + nu) * txy
+
+                # Tính biến dạng theo phương z (eps_z)
+                eps_z = (-nu / (1 - nu)) * (eps_x + eps_y)
+
+                # 4. Xuất kết quả ra giao diện UI
+                self.output.insert(tk.END, f"Node {n_id}:\n")
+                self.output.insert(
+                    tk.END, f"  Stress: sx={sx:.4e}, sy={sy:.4e}, txy={txy:.4e} Pa\n"
+                )
                 self.output.insert(
                     tk.END,
-                    f"Node {n_id}: "
-                    f"sx={sx:.4e}, "
-                    f"sy={sy:.4e}, "
-                    f"txy={txy:.4e}, "
-                    f"Von-Mises={von:.4e} Pa\n",
+                    f"  Strain: ex={eps_x:.4e}, ey={eps_y:.4e}, exy={eps_xy:.4e}, ez={eps_z:.4e}\n",
                 )
+                self.output.insert(tk.END, f"  Von-Mises = {von:.4e} Pa\n\n")
 
+                # TÍNH CHUYỂN VỊ TẠI ĐIỂM BẤT KỲ (INPUT TỪ GUI)
+                xA_str = self.xA_entry.get().strip()
+                yA_str = self.yA_entry.get().strip()
+
+                if xA_str and yA_str:  # Chỉ tính nếu người dùng có nhập số
+                    try:
+                        xA = float(xA_str)
+                        yA = float(yA_str)
+
+                        # Gọi hàm nội suy từ Backend
+                        elem_id, ux_A, uy_A = self.model.get_displacement_at_point(
+                            xA, yA, U
+                        )
+
+                        self.output.insert(
+                            tk.END, "\n--- INTERPOLATED DISPLACEMENT ---\n"
+                        )
+                        if elem_id is not None:
+                            self.output.insert(
+                                tk.END,
+                                f"Point A({xA}, {yA}) is inside Element {elem_id}\n",
+                            )
+                            self.output.insert(tk.END, f"  Ux = {ux_A:.6e} m\n")
+                            self.output.insert(tk.END, f"  Uy = {uy_A:.6e} m\n\n")
+                        else:
+                            self.output.insert(
+                                tk.END, f"Point A({xA}, {yA}) is OUTSIDE the model.\n\n"
+                            )
+                    except ValueError:
+                        self.output.insert(
+                            tk.END, "\n[Lỗi] Tọa độ điểm A phải là số!\n\n"
+                        )
             # =====================================================
             # END
             # =====================================================
